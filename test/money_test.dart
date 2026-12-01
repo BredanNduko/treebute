@@ -23,7 +23,7 @@ void main() {
     });
 
     test('parts always add up to the total', () {
-      for (final amount in [1.0, 333.33, 999.99, 12345.67, 1000001]) {
+      for (final amount in [1.0, 333.33, 999.99, 12345.67, 1000001.0]) {
         final s = splitBudget(amount);
         expect(s.tithe + s.needs + s.wants + s.savings, closeTo(amount, 0.011), reason: '$amount');
       }
