@@ -36,6 +36,16 @@ class HistoryStore extends ChangeNotifier {
     await _persist();
   }
 
+  /// Puts a removed entry back (for "Undo").
+  Future<void> restore(Contribution item) async {
+    if (_items.any((c) => c.id == item.id)) return;
+    _items
+      ..add(item)
+      ..sort((a, b) => b.date.compareTo(a.date));
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> remove(String id) async {
     _items.removeWhere((c) => c.id == id);
     notifyListeners();

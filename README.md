@@ -10,6 +10,10 @@ A small Flutter app for working out what to give and keeping a record of it.
   all-time tithe totals. Swipe to delete an entry.
 - **WhatsApp** — add a Kenyan mobile number (07…, 01…, +254…) and the summary opens in WhatsApp,
   ready to send.
+- **Settings** — choose your own tithe percentage (1–30%, in half-percent steps) and save a default
+  WhatsApp number so it is pre-filled.
+- **Charts and export** — a six-month "given per month" chart, undo after deleting, and
+  "Copy as CSV" to paste your history into Excel or Google Sheets.
 
 Runs on Android, iOS and the web.
 
@@ -43,9 +47,12 @@ lib/
   main.dart                 app, theme, bottom navigation
   logic/money.dart          pure calculation + formatting helpers
   models/                   Purpose, Contribution (JSON in/out)
+  logic/export.dart         history → CSV
   services/history_store.dart   saved history (shared_preferences)
+  services/settings_store.dart  tithe % and default number
   screens/home_screen.dart      calculator form + summary / WhatsApp
-  screens/history_screen.dart   saved entries and totals
+  screens/history_screen.dart   saved entries, totals, monthly chart
+  screens/settings_screen.dart  preferences
 test/
 web/                        index.html + manifest for the web build
 ```

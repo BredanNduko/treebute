@@ -91,3 +91,43 @@ String formatDate(DateTime date) {
 }
 
 double _round2(double v) => (v * 100).roundToDouble() / 100;
+
+/// "10" for 10.0, "12.5" for 12.5.
+String formatPercent(double percent) =>
+    percent == percent.roundToDouble() ? percent.toStringAsFixed(0) : percent.toStringAsFixed(1);
+
+const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// A total for one calendar month.
+class MonthTotal {
+  const MonthTotal(this.year, this.month, this.total);
+
+  final int year;
+  final int month;
+  final double total;
+
+  String get label => monthNames[month - 1];
+}
+
+/// Totals for the [count] months ending with the month of [now], oldest first.
+/// [entries] are (date, amount) pairs; months with nothing in them are 0.
+List<MonthTotal> monthlyTotals(Iterable<(DateTime, double)> entries, DateTime now, {int count = 6}) {
+  final months = <MonthTotal>[];
+  for (var i = count - 1; i >= 0; i--) {
+    final first = DateTime(now.year, now.month - i);
+    var total = 0.0;
+    for (final (date, amount) in entries) {
+      if (date.year == first.year && date.month == first.month) total += amount;
+    }
+    months.add(MonthTotal(first.year, first.month, _round2(total)));
+  }
+  return months;
+}
+
+/// Quotes a CSV field when it contains a comma, quote or newline.
+String csvField(String value) {
+  if (value.contains(RegExp(r'[",\n\r]'))) {
+    return '"${value.replaceAll('"', '""')}"';
+  }
+  return value;
+}

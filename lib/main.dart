@@ -2,18 +2,23 @@ import 'package:flutter/material.dart';
 
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/settings_screen.dart';
 import 'services/history_store.dart';
+import 'services/settings_store.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final store = HistoryStore()..load();
-  runApp(TitheEasyApp(store: store));
+  final store = HistoryStore();
+  final settings = SettingsStore();
+  await Future.wait([store.load(), settings.load()]);
+  runApp(TitheEasyApp(store: store, settings: settings));
 }
 
 class TitheEasyApp extends StatelessWidget {
-  const TitheEasyApp({super.key, required this.store});
+  const TitheEasyApp({super.key, required this.store, required this.settings});
 
   final HistoryStore store;
+  final SettingsStore settings;
 
   @override
   Widget build(BuildContext context) {
@@ -40,16 +45,17 @@ class TitheEasyApp extends StatelessWidget {
           ),
         ),
       ),
-      home: AppShell(store: store),
+      home: AppShell(store: store, settings: settings),
     );
   }
 }
 
 /// Bottom navigation between the calculator and the saved history.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.store});
+  const AppShell({super.key, required this.store, required this.settings});
 
   final HistoryStore store;
+  final SettingsStore settings;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -67,12 +73,16 @@ class _AppShellState extends State<AppShell> {
         centerTitle: true,
         title: const Text('Tithe Easy', style: TextStyle(fontWeight: FontWeight.bold)),
       ),
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          HomeScreen(store: widget.store, onSaved: () => setState(() => _tab = 1)),
-          HistoryScreen(store: widget.store),
-        ],
+      body: ListenableBuilder(
+        listenable: widget.settings,
+        builder: (context, _) => IndexedStack(
+          index: _tab,
+          children: [
+            HomeScreen(store: widget.store, settings: widget.settings, onSaved: () => setState(() => _tab = 1)),
+            HistoryScreen(store: widget.store),
+            SettingsScreen(settings: widget.settings),
+          ],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
@@ -80,6 +90,7 @@ class _AppShellState extends State<AppShell> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.calculate_outlined), selectedIcon: Icon(Icons.calculate), label: 'Calculate'),
           NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Settings'),
         ],
       ),
     );

@@ -3,8 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:treebute/main.dart';
 import 'package:treebute/services/history_store.dart';
+import 'package:treebute/services/settings_store.dart';
 
-Future<HistoryStore> _pumpApp(WidgetTester tester) async {
+Future<HistoryStore> _pumpApp(WidgetTester tester, {SettingsStore? settings}) async {
   // A tall phone-sized surface so the whole form is laid out without scrolling.
   tester.view.physicalSize = const Size(1080, 2600);
   tester.view.devicePixelRatio = 1.0;
@@ -12,7 +13,9 @@ Future<HistoryStore> _pumpApp(WidgetTester tester) async {
 
   final store = HistoryStore();
   await store.load();
-  await tester.pumpWidget(TitheEasyApp(store: store));
+  final prefs = settings ?? SettingsStore();
+  if (settings == null) await prefs.load();
+  await tester.pumpWidget(TitheEasyApp(store: store, settings: prefs));
   await tester.pumpAndSettle();
   return store;
 }
@@ -78,5 +81,56 @@ void main() {
     final reloaded = HistoryStore();
     await reloaded.load();
     expect(reloaded.items, hasLength(1));
+  });
+
+  testWidgets('a custom tithe percentage is used everywhere', (tester) async {
+    final settings = SettingsStore();
+    await settings.load();
+    await settings.setTithePercent(12.5);
+    await _pumpApp(tester, settings: settings);
+
+    await tester.enterText(find.byKey(const Key('amountField')), '1000');
+    await tester.pump();
+
+    expect(find.text('Tithe (12.5%)'), findsOneWidget);
+    expect(find.text('KSH 125.00'), findsOneWidget);
+  });
+
+  testWidgets('settings tab changes the percentage and saves a default number', (tester) async {
+    await _pumpApp(tester);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('percentLabel')), findsOneWidget);
+    expect(find.text('10%'), findsWidgets);
+
+    await tester.enterText(find.byKey(const Key('defaultPhoneField')), '0712 345 678');
+    await tester.tap(find.byKey(const Key('savePhoneButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('Default number saved'), findsOneWidget);
+
+    final reloaded = SettingsStore();
+    await reloaded.load();
+    expect(reloaded.defaultPhone, '254712345678');
+  });
+
+  testWidgets('deleting from history can be undone', (tester) async {
+    final store = await _pumpApp(tester);
+
+    await tester.enterText(find.byKey(const Key('amountField')), '2000');
+    await tester.tap(find.byKey(const Key('saveButton')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Given per month'), findsOneWidget);
+    await tester.drag(find.text('Tithe').last, const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    expect(store.items, isEmpty);
+    expect(find.text('Undo'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.items, hasLength(1));
   });
 }

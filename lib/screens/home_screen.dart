@@ -5,13 +5,15 @@ import '../logic/money.dart';
 import '../models/contribution.dart';
 import '../models/purpose.dart';
 import '../services/history_store.dart';
+import '../services/settings_store.dart';
 
 /// Pick a purpose, enter an amount, see the breakdown, save it and
 /// optionally send the summary on WhatsApp.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.store, this.onSaved});
+  const HomeScreen({super.key, required this.store, required this.settings, this.onSaved});
 
   final HistoryStore store;
+  final SettingsStore settings;
 
   /// Called after a transaction is saved and the summary is closed.
   final VoidCallback? onSaved;
@@ -28,6 +30,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Purpose _purpose = Purpose.tithe;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _phoneController.text = widget.settings.defaultPhone;
+  }
+
+  double get _percent => widget.settings.tithePercent;
 
   @override
   void dispose() {
@@ -56,7 +66,8 @@ class _HomeScreenState extends State<HomeScreen> {
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       purpose: _purpose,
       amount: amount,
-      tithe: _purpose == Purpose.other ? null : titheOf(amount),
+      tithe: _purpose == Purpose.other ? null : titheOf(amount, percent: _percent),
+      tithePercent: _purpose == Purpose.other ? null : _percent,
       date: DateTime.now(),
       phone: phone,
       note: note.isEmpty ? null : note,
@@ -75,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     _amountController.clear();
     _noteController.clear();
+    if (_phoneController.text.trim().isEmpty) _phoneController.text = widget.settings.defaultPhone;
     setState(() {});
     widget.onSaved?.call();
   }
@@ -139,7 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         parseAmount(value) == null ? 'Enter an amount greater than 0' : null,
                   ),
                   const SizedBox(height: 16),
-                  if (amount != null) _Breakdown(purpose: _purpose, amount: amount),
+                  if (amount != null) _Breakdown(purpose: _purpose, amount: amount, percent: _percent),
                   const SizedBox(height: 24),
                   const _SectionTitle('Mobile number (optional)'),
                   const SizedBox(height: 4),
@@ -217,22 +229,23 @@ class _SectionTitle extends StatelessWidget {
 
 /// Live result card under the amount field.
 class _Breakdown extends StatelessWidget {
-  const _Breakdown({required this.purpose, required this.amount});
+  const _Breakdown({required this.purpose, required this.amount, required this.percent});
 
   final Purpose purpose;
   final double amount;
+  final double percent;
 
   @override
   Widget build(BuildContext context) {
     final rows = <(String, double)>[];
     switch (purpose) {
       case Purpose.tithe:
-        final tithe = titheOf(amount);
-        rows.add(('Tithe (10%)', tithe));
+        final tithe = titheOf(amount, percent: percent);
+        rows.add(('Tithe (${formatPercent(percent)}%)', tithe));
         rows.add(('Remaining', amount - tithe));
       case Purpose.budget:
-        final split = splitBudget(amount);
-        rows.add(('Tithe (10%)', split.tithe));
+        final split = splitBudget(amount, tithePercent: percent);
+        rows.add(('Tithe (${formatPercent(percent)}%)', split.tithe));
         rows.add(('Needs (50% of the rest)', split.needs));
         rows.add(('Wants (30% of the rest)', split.wants));
         rows.add(('Savings (20% of the rest)', split.savings));
@@ -280,14 +293,16 @@ class _SummaryDialog extends StatelessWidget {
       'Tithe Easy — ${c.purpose.label}',
       'Date: ${formatDate(c.date)}',
     ];
+    final percent = c.tithePercent ?? defaultTithePercent;
+    final pctLabel = '${formatPercent(percent)}%';
     switch (c.purpose) {
       case Purpose.tithe:
         lines.add('Income: ${formatKsh(c.amount)}');
-        lines.add('Tithe (10%): ${formatKsh(c.tithe ?? 0)}');
+        lines.add('Tithe ($pctLabel): ${formatKsh(c.tithe ?? 0)}');
       case Purpose.budget:
-        final split = splitBudget(c.amount);
+        final split = splitBudget(c.amount, tithePercent: percent);
         lines.add('Budget: ${formatKsh(c.amount)}');
-        lines.add('Tithe (10%): ${formatKsh(split.tithe)}');
+        lines.add('Tithe ($pctLabel): ${formatKsh(split.tithe)}');
         lines.add('Needs: ${formatKsh(split.needs)}');
         lines.add('Wants: ${formatKsh(split.wants)}');
         lines.add('Savings: ${formatKsh(split.savings)}');
