@@ -1,0 +1,33 @@
+name: Web build for the portfolio
+
+# Builds the app for https://bredan-nduko.vercel.app/demo/tithe-easy/ and keeps the
+# result on the `web-build` branch, ready to copy into the portfolio.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter create . --platforms=web --project-name treebute --org com.treebute
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build web --release --base-href /demo/tithe-easy/ --no-web-resources-cdn
+      - name: Save to the web-build branch
+        working-directory: build/web
+        run: |
+          rm -rf canvaskit/*.symbols canvaskit/*/*.symbols
+          git init -q -b web-build
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Web build of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" web-build

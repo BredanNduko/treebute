@@ -2,6 +2,8 @@
 
 A small Flutter app for working out what to give and keeping a record of it.
 
+**Try it:** https://bredan-nduko.vercel.app/demo/tithe-easy/
+
 - **Tithe** — enter your income and see the 10% tithe and what remains, as you type.
 - **Budget** — the tithe comes off the top, then the rest is split 50 / 30 / 20 into needs,
   wants and savings.
